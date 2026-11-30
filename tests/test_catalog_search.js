@@ -40,7 +40,14 @@ async function runCatalogSearchTests(Search) {
     return {
       schema: 1,
       taxa: [{ id: 2, name: "Amanita", rank: "genus" }],
-      places: [{ id: 3, display_name: "Victoria, Australia" }],
+      countries: [{ id: 1, display_name: "India" }, { id: 2, display_name: "Australia" }],
+      places: [
+        { id: 2, display_name: "Australia" },
+        { id: 3, display_name: "Victoria, Australia" },
+        ...Array.from({ length: 10 }, (_, n) => ({
+          id: n + 10, display_name: `India district ${n}`
+        }))
+      ],
       projects: [{ id: 4, title: "Fungi project" }]
     };
   };
@@ -57,6 +64,22 @@ async function runCatalogSearchTests(Search) {
     if (requests !== 1) throw new Error("Autocomplete data should be loaded once.");
     if ((await index.suggest("projects", "nonexistent")).length) {
       throw new Error("Unexpected unmatched project suggestion.");
+    }
+    const countries = await index.suggest("places", "ind");
+    if (countries[0].id !== 1 || countries.length !== 8) {
+      throw new Error("Country suggestions must appear before matching local places.");
+    }
+    const australia = await index.suggest("places", "australia");
+    if (australia[0].id !== 2 || australia.filter(item => item.id === 2).length !== 1) {
+      throw new Error("Country suggestions must not duplicate place entries.");
+    }
+    const placeId = await index.countryForName("INDIA");
+    const result = await index.search({ ...options, location: "india", placeId });
+    if (result.count !== 1) {
+      throw new Error("Typing an exact country should filter by its place ID, not location text.");
+    }
+    if (await index.countryForName("Victoria") !== null) {
+      throw new Error("Non-country locations must keep text matching.");
     }
   } finally {
     Search.getGzip = originalGetGzip;

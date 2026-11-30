@@ -341,7 +341,11 @@
     <h2 id="offlineTitle">Save locally / update local data</h2>
     <button type="button" id="closeOffline" aria-label="Close">×</button>
   </div>
-  <p>Save the catalog to explore and review observations without internet, even in the field. Return here to update your saved data.</p>
+  <p>Save the catalog to explore and review observations without internet, even in the field.</p>
+  <p><strong>First, install the app.</strong> Open it from your home screen, then return here and choose <strong>Save full catalog</strong>. Update your saved data from the app too.</p>
+  <h3>Install as an app</h3>
+  <p><strong>Android:</strong> In Chrome, open the browser menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+  <p><strong>iPhone or iPad:</strong> In Safari, tap <strong>Share → Add to Home Screen</strong>, enable <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</p>
   <p id="offlineEstimate"></p>
   <div class="offline-actions">
     <button type="button" id="saveCatalog" disabled>Save full catalog</button>
@@ -350,9 +354,6 @@
   <progress id="offlineProgress" aria-label="Offline save progress" hidden></progress>
   <p id="offlineStatus" role="status" aria-live="polite"></p>
   <p>Due to storage requirements, photos aren't available offline.</p>
-  <h3>Install as an app</h3>
-  <p><strong>Android:</strong> In Chrome, open the browser menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
-  <p><strong>iPhone or iPad:</strong> In Safari, tap <strong>Share → Add to Home Screen</strong>, enable <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>. Open the installed app and save data there: its storage may be separate from Safari.</p>
 </dialog>
 
 <main>
@@ -487,7 +488,7 @@
   <iframe id="siteViewFrame" title="Site content" hidden></iframe>
 </main>
 
-<script src="catalog-search.js?v=3"></script>
+<script src="catalog-search.js?v=4"></script>
 <script src="offline.js"></script>
 <script>
 const API = "https://api.inaturalist.org/v1";
@@ -900,13 +901,16 @@ async function refreshIndexedResults() {
   try {
     validateObservationIds();
     await resolveProjectFilter();
+    const location = document.getElementById("locationFilter").value.trim();
+    const placeId = selectedPlaceId !== null || selectedCountryPlaceId !== null || selectedUnrecognisedCountry
+      ? selectedPlaceId : await indexedCatalog.countryForName(location);
     const sequence = normalizeDNASequence(document.getElementById("sequenceFilter").value);
     const result = await indexedCatalog.search({
       taxon: document.getElementById("search").value.toLowerCase(),
       taxonId: selectedTaxonId,
       ids: parseObservationIds(),
-      location: document.getElementById("locationFilter").value.trim().toLowerCase(),
-      placeId: selectedPlaceId,
+      location: location.toLowerCase(),
+      placeId,
       countryPlaceId: selectedCountryPlaceId,
       countryIds: selectedUnrecognisedCountry ? await indexedCatalog.getCountryIds() : null,
       observer: document.getElementById("observerFilter").value.trim().toLowerCase(),
@@ -2831,12 +2835,10 @@ document.getElementById("locationFilter").addEventListener("input", event => {
   selectedPlaceId = null;
   selectedCountryPlaceId = null;
   selectedUnrecognisedCountry = false;
+  document.getElementById("placeSuggestions").hidden = true;
   clearTimeout(placeSearchTimer);
   const query = event.target.value.trim();
-  if (query.length < 2) {
-    document.getElementById("placeSuggestions").hidden = true;
-    return;
-  }
+  if (query.length < 2) return;
   placeSearchTimer = setTimeout(() => searchPlaces(query), 300);
 });
 

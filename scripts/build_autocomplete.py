@@ -8,8 +8,10 @@ import urllib.request
 
 if __package__:
     from .build_search_index import write_gzip
+    from .build_country_map import COUNTRY_PLACES_PATH
 else:
     from build_search_index import write_gzip
+    from build_country_map import COUNTRY_PLACES_PATH
 
 
 def build_autocomplete(connection, output_dir, request_json, previous_url=None):
@@ -61,10 +63,14 @@ def build_autocomplete(connection, output_dir, request_json, previous_url=None):
 
     with gzip.open(output_dir / "taxonomy.json.gz", "rt", encoding="utf-8") as source:
         taxonomy = json.load(source)
+    with COUNTRY_PLACES_PATH.open(encoding="utf-8") as source:
+        countries = [{"id": item["id"], "display_name": item["name"]}
+                     for item in json.load(source)]
     taxa = [
         {"id": item["id"], "name": item["name"], "rank": item["rank"]}
         for item in taxonomy["taxa"] if item.get("rank") in ("genus", "species", "subspecies")
     ]
     write_gzip(output_dir / "autocomplete.json.gz", {
-        "schema": 1, "taxa": taxa, **results, "missing_taxa": taxonomy["missing_taxa"],
+        "schema": 1, "taxa": taxa, "countries": countries, **results,
+        "missing_taxa": taxonomy["missing_taxa"],
     })

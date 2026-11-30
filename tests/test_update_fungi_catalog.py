@@ -367,6 +367,7 @@ class AutocompleteTests(unittest.TestCase):
             ])
             self.assertEqual(result["missing_places"], 1)
             self.assertEqual([item["id"] for item in result["projects"]], [10, 11])
+            self.assertTrue(any(country["display_name"] == "Australia" for country in result["countries"]))
             connection.close()
 
 

@@ -95,32 +95,60 @@ class CatalogSearch {
     return this.countryIdsPromise;
   }
 
+  async getAutocomplete() {
+    if (!this.autocompleteUrl) throw new Error("Suggestions are not available in this catalog version.");
+    if (!this.autocompletePromise) {
+      this.autocompletePromise = CatalogSearch.getGzip(this.autocompleteUrl).then(data => {
+        if (data.schema !== 1 || !Array.isArray(data.taxa) ||
+            !Array.isArray(data.places) || !Array.isArray(data.projects) ||
+            (data.countries !== undefined && !Array.isArray(data.countries))) {
+          throw new Error("The catalog suggestions are invalid.");
+        }
+        return data;
+      }).catch(error => {
+        this.autocompletePromise = null;
+        throw error;
+      });
+    }
+    return this.autocompletePromise;
+  }
+
+  async countryForName(name) {
+    if (!name || !this.autocompleteUrl) return null;
+    const data = await this.getAutocomplete();
+    const country = (data.countries || []).find(item =>
+      item.display_name.toLowerCase() === name.toLowerCase());
+    return country ? country.id : null;
+  }
+
   async suggest(kind, query) {
     let items;
+    let countryIds = new Set();
     if (kind === "users") {
       items = this.data.users.filter(user => user[0] && user[1])
         .map(user => ({ id: user[0], login: user[1] }));
     } else {
-      if (!this.autocompleteUrl) throw new Error("Suggestions are not available in this catalog version.");
-      if (!this.autocompletePromise) {
-        this.autocompletePromise = CatalogSearch.getGzip(this.autocompleteUrl).then(data => {
-          if (data.schema !== 1 || !Array.isArray(data.taxa) ||
-              !Array.isArray(data.places) || !Array.isArray(data.projects)) {
-            throw new Error("The catalog suggestions are invalid.");
-          }
-          return data;
-        }).catch(error => {
-          this.autocompletePromise = null;
-          throw error;
-        });
-      }
-      items = (await this.autocompletePromise)[kind];
+      const data = await this.getAutocomplete();
+      items = data[kind];
       if (!items) throw new Error("Unknown catalog suggestion type.");
+      if (kind === "places") {
+        const countries = data.countries || [];
+        countryIds = new Set(countries.map(item => item.id));
+        items = [...countries, ...items.filter(item => !countryIds.has(item.id))];
+      }
     }
     const field = { taxa: "name", places: "display_name", users: "login", projects: "title" }[kind];
     const text = query.toLowerCase();
     return items.filter(item => typeof item[field] === "string" && item[field].toLowerCase().includes(text))
-      .sort((a, b) => a[field].localeCompare(b[field], undefined, { sensitivity: "base" }))
+      .sort((a, b) => {
+        const rank = item => {
+          const value = item[field].toLowerCase();
+          return (value === text ? 0 : value.startsWith(text) ? 2 : 4) +
+            (countryIds.has(item.id) ? 0 : 1);
+        };
+        return (kind === "places" ? rank(a) - rank(b) : 0) ||
+          a[field].localeCompare(b[field], undefined, { sensitivity: "base" });
+      })
       .slice(0, kind === "taxa" ? 30 : 8);
   }
 

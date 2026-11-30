@@ -34,9 +34,10 @@ suggestions use catalog-linked names and work offline. Photos require internet:
 the collection would take several gigabytes and some photo hosts prevent
 browser-side compression.
 
-On Android, use Chrome's **Install app** or **Add to Home screen** menu. On
-iPhone or iPad, use Safari's **Share → Add to Home Screen**, then open the
-installed app and save there; its storage may be separate from Safari's.
+First install the app: on Android, use Chrome's **Install app** or **Add to
+Home screen** menu; on iPhone or iPad, use Safari's **Share → Add to Home
+Screen**. Open the installed app from the home screen and save or update the
+catalog there; its storage may be separate from the browser's.
 Offline saving requires HTTPS and browser support for service workers, Cache
 Storage, Web Locks and Web Crypto.
 
@@ -70,9 +71,10 @@ before publishing, so existing observations receive the new fields. Increment
 Country codes in match lists are inferred from the observation's location text
 and may be unavailable.
 
-Autocomplete covers taxa, places, observers and projects represented in the
-catalog, rather than all of iNaturalist. Place and project names are collected
-in batches during sync and cached between incremental updates. Missing names
+Autocomplete covers catalog-linked taxa, places, observers and projects, plus
+the country list, rather than all of iNaturalist. Exact country names also
+filter by country ID when typed without choosing a suggestion. Place and project
+names are collected in batches during sync and cached between incremental updates. Missing names
 are reported in the sync log and retried on later runs.
 
 The country map counts observations with valid ITS sequences using their
