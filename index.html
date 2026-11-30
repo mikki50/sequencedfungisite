@@ -4,6 +4,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#355a46">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>iNat Sequenced Fungi Explorer</title>
 <style>
   body {
@@ -307,32 +311,58 @@
     .loading-spinner { animation: none; }
   }
 </style>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
 
 <header>
-  <h1>🍄 iNaturalist Sequenced Fungi Explorer</h1>
+  <a class="brand" href="#explore" data-view="explore" aria-label="Sequenced Fungi Explorer home">
+    <span class="brand-mark" aria-hidden="true">✳</span>
+    <span>Sequenced Fungi<small>iNaturalist Explorer</small></span>
+  </a>
+  <details class="nav-menu" id="navMenu">
+  <summary>Menu</summary>
   <nav class="site-navigation" aria-label="Site navigation">
     <a href="#explore" data-view="explore" aria-current="page">Explore and review</a>
     <a href="#taxonomy" data-view="taxonomy">Taxonomy tree</a>
     <a href="#timeline" data-view="timeline">Sequences over time</a>
     <a href="#map" data-view="map">World map</a>
     <a href="#about" data-view="about">About</a>
+    <details class="offline-menu" id="offlineMenu">
+      <summary>More</summary>
+      <button type="button" class="offline-open" id="openOffline">Save locally / update</button>
+    </details>
   </nav>
+  </details>
 </header>
+
+<dialog id="offlineDialog" aria-labelledby="offlineTitle">
+  <div class="offline-dialog-heading">
+    <h2 id="offlineTitle">Save locally / update local data</h2>
+    <button type="button" id="closeOffline" aria-label="Close">×</button>
+  </div>
+  <p>Save the catalog to explore and review observations without internet, even in the field. Return here to update your saved data.</p>
+  <p id="offlineEstimate"></p>
+  <div class="offline-actions">
+    <button type="button" id="saveCatalog" disabled>Save full catalog</button>
+    <button type="button" id="removeOffline" disabled>Remove saved data</button>
+  </div>
+  <progress id="offlineProgress" aria-label="Offline save progress" hidden></progress>
+  <p id="offlineStatus" role="status" aria-live="polite"></p>
+  <p>Due to storage requirements, photos aren't available offline.</p>
+  <h3>Install as an app</h3>
+  <p><strong>Android:</strong> In Chrome, open the browser menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+  <p><strong>iPhone or iPad:</strong> In Safari, tap <strong>Share → Add to Home Screen</strong>, enable <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>. Open the installed app and save data there: its storage may be separate from Safari.</p>
+</dialog>
 
 <main>
   <div id="explorerView">
-  <section class="review-categories" aria-labelledby="reviewHeading">
-    <h2 id="reviewHeading">Review workspace</h2>
-    <p>Choose a category to review, or explore all observations.</p>
-    <div class="review-buttons" role="group" aria-label="Observation category">
-      <button type="button" data-review-category="" aria-pressed="true">All observations</button>
-      <button type="button" data-review-category="species-required" aria-pressed="false">Species level identification required</button>
-      <button type="button" data-review-category="mismatched-identifications" aria-pressed="false">Flagged for possible ID match</button>
-      <button type="button" data-review-category="not-research-grade" aria-pressed="false">Not research grade</button>
-    </div>
-  </section>
+  <div class="explorer-intro">
+    <div class="section-kicker">A TOOL FOR FUNGAL RESEARCH</div>
+    <h1>Explore sequenced <em>fungi.</em></h1>
+    <p>Discover and review fungal observations with DNA barcodes on iNaturalist.</p>
+  </div>
+  <div class="explorer-workspace">
   <form id="filtersForm">
   <details id="reviewFilters" class="review-filter-disclosure">
     <summary>Show filters</summary>
@@ -388,6 +418,27 @@
       </label>
     </div>
   </details>
+  <div class="filter-actions">
+    <button type="submit">Apply filters <span aria-hidden="true">→</span></button>
+  </div>
+  </details>
+  </form>
+
+  <section class="results-panel" aria-labelledby="resultsHeading">
+  <section class="review-categories" aria-labelledby="reviewHeading">
+    <h2 id="reviewHeading">Observation category</h2>
+    <div class="review-buttons" role="group" aria-label="Observation category">
+      <button type="button" data-review-category="" aria-pressed="true">All observations</button>
+      <button type="button" data-review-category="species-required" aria-pressed="false">Species level identification required</button>
+      <button type="button" data-review-category="mismatched-identifications" aria-pressed="false">Flagged for possible ID match</button>
+      <button type="button" data-review-category="not-research-grade" aria-pressed="false">Not research grade</button>
+    </div>
+  </section>
+  <div class="results-toolbar">
+  <div>
+    <div class="section-kicker">OBSERVATIONS</div>
+    <h2 id="resultsHeading" tabindex="-1">Results</h2>
+  </div>
   <fieldset class="result-options" aria-label="Result display options">
     <label class="filter-control">
       <span>Sort by</span>
@@ -407,11 +458,11 @@
       </select>
     </label>
   </fieldset>
-  <div class="filter-actions">
-    <button type="submit">Load observations</button>
   </div>
-  </details>
-  </form>
+  <div id="activeFilters" class="active-filters" aria-label="Active filters" hidden>
+    <span>Active filters</span>
+    <div id="activeFilterChips" class="active-filter-chips"></div>
+  </div>
 
   <div id="loadingIndicator" class="loading-indicator" role="status" aria-live="polite" hidden>
     <span class="loading-spinner" aria-hidden="true"></span>
@@ -430,19 +481,18 @@
     </button>
   </div>
   <nav id="reviewPagination" class="review-pagination" aria-label="Result pages" hidden></nav>
+  </section>
+  </div>
   </div>
   <iframe id="siteViewFrame" title="Site content" hidden></iframe>
 </main>
 
-<script src="catalog-search.js?v=2"></script>
+<script src="catalog-search.js?v=3"></script>
+<script src="offline.js"></script>
 <script>
 const API = "https://api.inaturalist.org/v1";
 const MATCH_SCAN_PAGE_SIZE = 200;
 const MATCH_SCAN_CONCURRENCY = 3;
-const CATALOG_DATABASE_NAME = "sequencedfungisite-catalog";
-const CATALOG_DATABASE_VERSION = 1;
-const CATALOG_REFRESH_TTL_MS = 24 * 60 * 60 * 1000;
-const CATALOG_IMPORT_BATCH_SIZE = 2500;
 const CATALOG_PREVIEW_RECORDS = 2000;
 const CATALOG_IMPORT_PROGRESS_INTERVAL = 10000;
 const GLOBAL_SEQUENCE_CACHE_PREFIX = "sequencedfungisite:global-sequence:v1:";
@@ -467,8 +517,33 @@ if (legacyReviewMode) {
 }
 const reviewFilters = document.getElementById("reviewFilters");
 const reviewFiltersSummary = reviewFilters.querySelector("summary");
+const desktopLayout = window.matchMedia("(min-width: 801px)");
+const navMenu = document.getElementById("navMenu");
+const offlineMenu = document.getElementById("offlineMenu");
+function setResponsiveMenus(event) {
+  reviewFilters.open = event.matches;
+  navMenu.open = event.matches;
+  offlineMenu.open = !event.matches;
+}
+setResponsiveMenus(desktopLayout);
+desktopLayout.addEventListener("change", setResponsiveMenus);
+document.addEventListener("click", event => {
+  if (!desktopLayout.matches && !navMenu.contains(event.target)) navMenu.open = false;
+  if (desktopLayout.matches && !offlineMenu.contains(event.target)) offlineMenu.open = false;
+});
+navMenu.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    if (desktopLayout.matches && offlineMenu.open) {
+      offlineMenu.open = false;
+      offlineMenu.querySelector("summary").focus();
+    } else if (!desktopLayout.matches && navMenu.open) {
+      navMenu.open = false;
+      navMenu.querySelector("summary").focus();
+    }
+  }
+});
 reviewFilters.addEventListener("toggle", () => {
-  reviewFiltersSummary.textContent = reviewFilters.open ? "Hide filters" : "Show filters";
+  reviewFiltersSummary.textContent = reviewFilters.open ? "Hide filters" : "Filters";
 });
 
 function updateReviewControls() {
@@ -477,7 +552,7 @@ function updateReviewControls() {
       reviewMode ? button.dataset.reviewCategory === reviewCategory : !button.dataset.reviewCategory
     ));
   });
-  reviewFiltersSummary.textContent = reviewFilters.open ? "Hide filters" : "Show filters";
+  reviewFiltersSummary.textContent = reviewFilters.open ? "Hide filters" : "Filters";
 }
 
 function fetchApi(url) {
@@ -521,6 +596,7 @@ let globalSequence = "";
 let matchThreshold = 0;
 const globalSequenceStates = new Map();
 let globalSequenceCacheStorageDisabled = false;
+const globalSequenceCache = new Map();
 const globalSequenceCheckQueue = [];
 let globalSequenceChecksInFlight = 0;
 let selectedTaxonId = null;
@@ -698,85 +774,7 @@ function addMycoBlastAction(card, observation) {
 }
 
 
-function openCatalogDatabase() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(
-      CATALOG_DATABASE_NAME,
-      CATALOG_DATABASE_VERSION
-    );
-    request.onupgradeneeded = () => {
-      const database = request.result;
-      if (!database.objectStoreNames.contains("observations")) {
-        const store = database.createObjectStore("observations", {
-          keyPath: ["catalogVersion", "id"]
-        });
-        store.createIndex("catalogVersion", "catalogVersion");
-      }
-      if (!database.objectStoreNames.contains("metadata")) {
-        database.createObjectStore("metadata", { keyPath: "key" });
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-function requestResult(request) {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-function transactionComplete(transaction) {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = resolve;
-    transaction.onerror = () => reject(transaction.error);
-    transaction.onabort = () => reject(transaction.error || new Error("Catalog storage was aborted."));
-  });
-}
-
-async function getCatalogMetadata(database) {
-  const transaction = database.transaction("metadata", "readonly");
-  return requestResult(transaction.objectStore("metadata").get("catalog"));
-}
-
-async function getCatalogRecords(database, version) {
-  const transaction = database.transaction("observations", "readonly");
-  return requestResult(
-    transaction.objectStore("observations")
-      .index("catalogVersion")
-      .getAll(version)
-  );
-}
-
-async function putCatalogBatch(database, records) {
-  const transaction = database.transaction("observations", "readwrite");
-  const store = transaction.objectStore("observations");
-  records.forEach(record => store.put(record));
-  await transactionComplete(transaction);
-}
-
-async function saveCatalogMetadata(database, metadata) {
-  const transaction = database.transaction("metadata", "readwrite");
-  transaction.objectStore("metadata").put({ key: "catalog", ...metadata });
-  await transactionComplete(transaction);
-}
-
-async function deleteOldCatalogVersions(database, currentVersion) {
-  const transaction = database.transaction("observations", "readwrite");
-  const store = transaction.objectStore("observations");
-  const request = store.openCursor();
-  request.onsuccess = () => {
-    const cursor = request.result;
-    if (!cursor) return;
-    if (cursor.value.catalogVersion !== currentVersion) cursor.delete();
-    cursor.continue();
-  };
-  await transactionComplete(transaction);
-}
-
-async function importCatalog(database, catalogUrl, manifest, onProgress) {
+async function importCatalog(catalogUrl, manifest, onProgress) {
   if (typeof DecompressionStream === "undefined") {
     throw new Error("This browser does not support gzip catalog downloads.");
   }
@@ -792,7 +790,6 @@ async function importCatalog(database, catalogUrl, manifest, onProgress) {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let pendingText = "";
-  let batch = [];
   const records = [];
   let imported = 0;
 
@@ -801,12 +798,7 @@ async function importCatalog(database, catalogUrl, manifest, onProgress) {
     const record = JSON.parse(line);
     record.catalogVersion = manifest.catalog_version;
     records.push(record);
-    batch.push(record);
     imported++;
-    if (batch.length >= CATALOG_IMPORT_BATCH_SIZE) {
-      await putCatalogBatch(database, batch);
-      batch = [];
-    }
     if (
       imported === CATALOG_PREVIEW_RECORDS ||
       imported % CATALOG_IMPORT_PROGRESS_INTERVAL === 0
@@ -825,7 +817,6 @@ async function importCatalog(database, catalogUrl, manifest, onProgress) {
       if (done) break;
     }
     await saveLine(pendingText.trim());
-    if (batch.length) await putCatalogBatch(database, batch);
   } catch (error) {
     try {
       await reader.cancel();
@@ -842,73 +833,19 @@ async function importCatalog(database, catalogUrl, manifest, onProgress) {
     );
   }
 
-  await saveCatalogMetadata(database, {
-    version: manifest.catalog_version,
-    count: imported,
-    cachedAt: Date.now(),
-    generatedAt: manifest.generated_at
-  });
-  await deleteOldCatalogVersions(database, manifest.catalog_version);
   return records;
 }
 
 async function loadStaticCatalog(onProgress) {
-  if (window.location.protocol === "file:" || !("indexedDB" in window)) {
+  if (window.location.protocol === "file:") {
     return null;
-  }
-
-  const database = await openCatalogDatabase();
-  const metadata = await getCatalogMetadata(database);
-  let cachedRecords = [];
-  if (metadata) {
-    cachedRecords = await getCatalogRecords(database, metadata.version);
-    if (cachedRecords.length !== Number(metadata.count)) cachedRecords = [];
-    if (cachedRecords.length) {
-      onProgress?.(
-        cachedRecords,
-        cachedRecords.length,
-        cachedRecords.length,
-        true
-      );
-    }
-  }
-
-  if (
-    metadata &&
-    cachedRecords.length &&
-    Date.now() - metadata.cachedAt < CATALOG_REFRESH_TTL_MS
-  ) {
-    return cachedRecords;
   }
 
   const baseUrl = new URL("data/", new URL(".", window.location.href));
-  let manifestResponse;
-  try {
-    manifestResponse = await fetch(
-      new URL("manifest.json", baseUrl),
-      { cache: "no-cache" }
-    );
-  } catch (error) {
-    if (cachedRecords.length) {
-      showStatusError(
-        "Could not check for a catalog update; using cached data from " +
-        new Date(metadata.generatedAt).toLocaleString() + "."
-      );
-      console.warn("Could not check for a catalog update.", error);
-      return cachedRecords;
-    }
-    throw error;
-  }
-  if (manifestResponse.status === 404) {
-    if (cachedRecords.length) {
-      showStatusError(
-        "Static catalog unavailable; using cached data from " +
-        new Date(metadata.generatedAt).toLocaleString() + "."
-      );
-      return cachedRecords;
-    }
-    return null;
-  }
+  const manifestResponse = await fetch(
+    new URL("manifest.json", baseUrl), { cache: "no-cache" }
+  );
+  if (manifestResponse.status === 404) return null;
   if (!manifestResponse.ok) {
     throw new Error("Catalog manifest request failed: " + manifestResponse.status);
   }
@@ -923,35 +860,7 @@ async function loadStaticCatalog(onProgress) {
     throw new Error("The published catalog manifest is invalid.");
   }
 
-  if (metadata && cachedRecords.length) {
-    if (metadata.version === manifest.catalog_version) {
-      await saveCatalogMetadata(database, {
-        ...metadata,
-        cachedAt: Date.now()
-      });
-      return cachedRecords;
-    }
-  }
-
-  try {
-    const records = await importCatalog(
-      database,
-      new URL(manifest.catalog_file, baseUrl),
-      manifest,
-      cachedRecords.length ? null : onProgress
-    );
-    return records;
-  } catch (error) {
-    if (cachedRecords.length) {
-      showStatusError(
-        "Catalog refresh failed; using cached data from " +
-        new Date(metadata.generatedAt).toLocaleString() + "."
-      );
-      console.error("Could not refresh the local observation catalog.", error);
-      return cachedRecords;
-    }
-    throw error;
-  }
+  return importCatalog(new URL(manifest.catalog_file, baseUrl), manifest, onProgress);
 }
 
 async function ensureStaticCatalog(onProgress) {
@@ -981,6 +890,7 @@ async function openIndexedCatalog() {
     throw new Error("Search index and catalog record counts do not match.");
   }
   if (manifest.country_map) index.countryMapUrl = new URL(manifest.country_map, baseUrl);
+  if (manifest.autocomplete) index.autocompleteUrl = new URL(manifest.autocomplete, baseUrl);
   return index;
 }
 
@@ -1024,6 +934,8 @@ async function refreshIndexedResults() {
     lastRenderedResultCount = null;
     document.getElementById("results").replaceChildren();
     document.getElementById("reviewPagination").hidden = true;
+    document.getElementById("activeFilterChips").replaceChildren();
+    document.getElementById("activeFilters").hidden = true;
     showStatusError("Error loading observations: " + error.message);
   } finally {
     if (renderVersion === indexedRenderVersion) setLoading(false);
@@ -1391,7 +1303,7 @@ function readGlobalSequenceCache(cacheKey) {
   if (!cacheKey || globalSequenceCacheStorageDisabled) return null;
 
   try {
-    const stored = window.localStorage.getItem(cacheKey);
+    const stored = globalSequenceCache.get(cacheKey);
     if (!stored) return null;
 
     const cache = JSON.parse(stored);
@@ -1401,7 +1313,7 @@ function readGlobalSequenceCache(cacheKey) {
       cache.expiresAt <= Date.now() ||
       !Array.isArray(cache.speciesMatches)
     ) {
-      window.localStorage.removeItem(cacheKey);
+      globalSequenceCache.delete(cacheKey);
       return null;
     }
 
@@ -1434,7 +1346,7 @@ function writeGlobalSequenceCache(cacheKey, result) {
   }));
 
   try {
-    window.localStorage.setItem(cacheKey, JSON.stringify({
+    globalSequenceCache.set(cacheKey, JSON.stringify({
       version: 1,
       expiresAt: (result.checkedAt || Date.now()) + GLOBAL_SEQUENCE_CACHE_TTL_MS,
       hasMatch: result.hasMatch,
@@ -1900,20 +1812,26 @@ function renderTaxonSuggestions(taxa, suggestions) {
   suggestions.hidden = suggestions.childElementCount === 0;
 }
 
+async function catalogSuggestions(kind, query) {
+  const index = indexedCatalog || (indexedCatalogPromise && await indexedCatalogPromise);
+  if (!index || !index.autocompleteUrl) return null;
+  return index.suggest(kind, query);
+}
+
 async function searchTaxa(query) {
   const requestId = ++taxonSearchRequest;
   const suggestions = document.getElementById("taxonSuggestions");
 
   try {
-    const response = await fetchApi(
-      API + "/taxa/autocomplete?q=" + encodeURIComponent(query)
-    );
-    if (!response.ok) return;
-
-    const data = await response.json();
+    let taxa = await catalogSuggestions("taxa", query);
+    if (taxa === null) {
+      const response = await fetchApi(API + "/taxa/autocomplete?q=" + encodeURIComponent(query));
+      if (!response.ok) throw new Error("Taxon lookup failed: " + response.status);
+      taxa = (await response.json()).results || [];
+    }
     if (requestId !== taxonSearchRequest) return;
 
-    const taxa = (data.results || [])
+    taxa = taxa
       .filter(taxon => ["genus", "subspecies", "species"].includes(taxon.rank))
       .sort((a, b) =>
         taxonRankOrder(a.rank) - taxonRankOrder(b.rank) ||
@@ -1921,7 +1839,10 @@ async function searchTaxa(query) {
       );
     renderTaxonSuggestions(taxa, suggestions);
   } catch (error) {
+    if (requestId !== taxonSearchRequest) return;
     suggestions.hidden = true;
+    console.error("Could not load taxon suggestions.", error);
+    showStatusError("Could not load taxon suggestions: " + error.message);
   }
 }
 
@@ -1956,16 +1877,16 @@ async function searchPlaces(query) {
   const suggestions = document.getElementById("placeSuggestions");
 
   try {
-    const response = await fetchApi(
-      API + "/places/autocomplete?q=" + encodeURIComponent(query)
-    );
-    if (!response.ok) return;
-
-    const data = await response.json();
+    let places = await catalogSuggestions("places", query);
+    if (places === null) {
+      const response = await fetchApi(API + "/places/autocomplete?q=" + encodeURIComponent(query));
+      if (!response.ok) throw new Error("Place lookup failed: " + response.status);
+      places = (await response.json()).results || [];
+    }
     if (requestId !== placeSearchRequest) return;
 
     suggestions.replaceChildren();
-    (data.results || []).slice(0, 8).forEach(place => {
+    places.slice(0, 8).forEach(place => {
       const option = document.createElement("button");
       option.type = "button";
       option.role = "option";
@@ -1981,7 +1902,10 @@ async function searchPlaces(query) {
     });
     suggestions.hidden = suggestions.childElementCount === 0;
   } catch (error) {
+    if (requestId !== placeSearchRequest) return;
     suggestions.hidden = true;
+    console.error("Could not load place suggestions.", error);
+    showStatusError("Could not load place suggestions: " + error.message);
   }
 }
 
@@ -2015,16 +1939,16 @@ async function searchUsers(query) {
   const suggestions = document.getElementById("userSuggestions");
 
   try {
-    const response = await fetchApi(
-      API + "/users/autocomplete?q=" + encodeURIComponent(query)
-    );
-    if (!response.ok) return;
-
-    const data = await response.json();
+    let users = await catalogSuggestions("users", query);
+    if (users === null) {
+      const response = await fetchApi(API + "/users/autocomplete?q=" + encodeURIComponent(query));
+      if (!response.ok) throw new Error("Observer lookup failed: " + response.status);
+      users = (await response.json()).results || [];
+    }
     if (requestId !== userSearchRequest) return;
 
     suggestions.replaceChildren();
-    (data.results || []).slice(0, 8).forEach(user => {
+    users.slice(0, 8).forEach(user => {
       const option = document.createElement("button");
       option.type = "button";
       option.role = "option";
@@ -2041,7 +1965,10 @@ async function searchUsers(query) {
     });
     suggestions.hidden = suggestions.childElementCount === 0;
   } catch (error) {
+    if (requestId !== userSearchRequest) return;
     suggestions.hidden = true;
+    console.error("Could not load observer suggestions.", error);
+    showStatusError("Could not load observer suggestions: " + error.message);
   }
 }
 
@@ -2077,16 +2004,16 @@ async function searchProjects(query) {
   const suggestions = document.getElementById("projectSuggestions");
 
   try {
-    const response = await fetchApi(
-      API + "/projects/autocomplete?q=" + encodeURIComponent(query)
-    );
-    if (!response.ok) return;
-
-    const data = await response.json();
+    let projects = await catalogSuggestions("projects", query);
+    if (projects === null) {
+      const response = await fetchApi(API + "/projects/autocomplete?q=" + encodeURIComponent(query));
+      if (!response.ok) throw new Error("Project lookup failed: " + response.status);
+      projects = (await response.json()).results || [];
+    }
     if (requestId !== projectSearchRequest) return;
 
     suggestions.replaceChildren();
-    (data.results || []).slice(0, 8).forEach(project => {
+    projects.slice(0, 8).forEach(project => {
       const option = document.createElement("button");
       option.type = "button";
       option.role = "option";
@@ -2101,7 +2028,10 @@ async function searchProjects(query) {
     });
     suggestions.hidden = suggestions.childElementCount === 0;
   } catch (error) {
+    if (requestId !== projectSearchRequest) return;
     suggestions.hidden = true;
+    console.error("Could not load project suggestions.", error);
+    showStatusError("Could not load project suggestions: " + error.message);
   }
 }
 
@@ -2232,6 +2162,80 @@ function hasConflictingSpeciesMatch(observation, sequenceSummary) {
      sequenceSummary.soleSpeciesTaxonName !== taxonName);
 }
 
+function updateActiveFilters() {
+  const chips = document.getElementById("activeFilterChips");
+  const container = document.getElementById("activeFilters");
+  chips.replaceChildren();
+  const filters = globalSequenceResults
+    ? [["sequenceFilter", "Global genetic matches", ""]]
+    : [
+        ["search", "Taxon", document.getElementById("search").value.trim() ||
+          (selectedTaxonId !== null ? "Taxon #" + selectedTaxonId : "")],
+        ["observationIds", "Observation IDs", document.getElementById("observationIds").value.trim()],
+        ["sequenceFilter", "Exact DNA sequence", normalizeDNASequence(document.getElementById("sequenceFilter").value) ? "Applied" : ""],
+        ["locationFilter", "Location", document.getElementById("locationFilter").value.trim() ||
+          (selectedPlaceId !== null ? "Place #" + selectedPlaceId : "")],
+        ["observerFilter", "Observer", document.getElementById("observerFilter").value.trim() ||
+          (selectedObserverId !== null ? "User #" + selectedObserverId : "")],
+        ["projectFilter", "Project", document.getElementById("projectFilter").value.trim()],
+        ["dateAfter", "Observed after", document.getElementById("dateAfter").value],
+        ["dateBefore", "Observed before", document.getElementById("dateBefore").value],
+        ["matchThreshold", "Genetic matches", matchThreshold ? "More than " + matchThreshold : ""]
+      ].filter(([, , value]) => value);
+
+  filters.forEach(([id, label, value]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "active-filter-chip";
+    button.setAttribute("aria-label", "Remove " + label.toLowerCase() + " filter");
+    const text = document.createElement("span");
+    text.textContent = value ? label + ": " + value : label;
+    const remove = document.createElement("span");
+    remove.setAttribute("aria-hidden", "true");
+    remove.textContent = "×";
+    button.append(text, remove);
+    button.addEventListener("click", () => {
+      document.getElementById(id).value = id === "matchThreshold" ? "0" : "";
+      if (id === "search") {
+        selectedTaxonId = null;
+        selectedTaxonName = "";
+        taxonSearchRequest++;
+        clearTimeout(taxonSearchTimer);
+        document.getElementById("taxonSuggestions").hidden = true;
+      } else if (id === "locationFilter") {
+        selectedPlaceId = null;
+        selectedCountryPlaceId = null;
+        selectedUnrecognisedCountry = false;
+        placeSearchRequest++;
+        clearTimeout(placeSearchTimer);
+        document.getElementById("placeSuggestions").hidden = true;
+      } else if (id === "observerFilter") {
+        selectedObserverId = null;
+        selectedObserverLogin = "";
+        userSearchRequest++;
+        clearTimeout(userSearchTimer);
+        document.getElementById("userSuggestions").hidden = true;
+      } else if (id === "projectFilter") {
+        selectedProjectId = null;
+        selectedProjectTitle = "";
+        projectSearchRequest++;
+        clearTimeout(projectSearchTimer);
+        document.getElementById("projectSuggestions").hidden = true;
+      } else if (id === "matchThreshold") {
+        matchThreshold = 0;
+      } else if (id === "observationIds") {
+        sharedObservationId = null;
+      }
+      searchHasBeenSubmitted = true;
+      saveSearchToHistory();
+      loadObservations();
+      document.getElementById("resultsHeading").focus();
+    });
+    chips.appendChild(button);
+  });
+  container.hidden = filters.length === 0;
+}
+
 function renderObservations(indexedResult = null) {
   const filter = document.getElementById("search").value.toLowerCase();
   const observationIds = parseObservationIds();
@@ -2346,6 +2350,7 @@ function renderObservations(indexedResult = null) {
   }
 
   const resultCount = indexedResult ? indexedResult.count : matchingObservations.length;
+  updateActiveFilters();
   reviewResultCount = resultCount;
   lastRenderedResultCount = resultCount;
   updateNoResultsMessage();
@@ -2673,7 +2678,7 @@ function showSiteView(view) {
   const embedded = embeddedViews[view];
   document.getElementById("explorerView").hidden = Boolean(embedded);
   siteViewFrame.hidden = !embedded;
-  document.querySelectorAll("[data-view]").forEach(link => {
+  document.querySelectorAll(".site-navigation [data-view]").forEach(link => {
     if (link.dataset.view === (embedded ? view : "explore")) {
       link.setAttribute("aria-current", "page");
     } else {
@@ -2708,6 +2713,7 @@ document.querySelectorAll("[data-view]").forEach(link => {
   link.addEventListener("click", event => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+    if (!desktopLayout.matches) navMenu.open = false;
     const view = link.dataset.view;
     if (view === currentView()) return;
     const wasReview = reviewMode;
@@ -2821,6 +2827,7 @@ document.getElementById("resultsPerPage").addEventListener("change", event => {
 });
 
 document.getElementById("locationFilter").addEventListener("input", event => {
+  placeSearchRequest++;
   selectedPlaceId = null;
   selectedCountryPlaceId = null;
   selectedUnrecognisedCountry = false;
@@ -2834,6 +2841,7 @@ document.getElementById("locationFilter").addEventListener("input", event => {
 });
 
 document.getElementById("observerFilter").addEventListener("input", event => {
+  userSearchRequest++;
   selectedObserverId = null;
   selectedObserverLogin = "";
   clearTimeout(userSearchTimer);
@@ -2846,6 +2854,7 @@ document.getElementById("observerFilter").addEventListener("input", event => {
 });
 
 document.getElementById("projectFilter").addEventListener("input", event => {
+  projectSearchRequest++;
   selectedProjectId = null;
   selectedProjectTitle = "";
   clearTimeout(projectSearchTimer);

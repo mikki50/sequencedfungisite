@@ -45,11 +45,13 @@ jobs:
         run: python -m unittest discover -s tests
       - name: Test catalog search
         run: node tests/test_catalog_search.js
+      - name: Test offline routing
+        run: node tests/test_offline.js
 
       - name: Prepare site files
         run: |
           mkdir -p _site
-          cp *.html *.js *.svg README.md _site/
+          cp *.html *.js *.css *.svg *.png *.webmanifest README.md _site/
 
       - name: Update catalog
         env:
@@ -60,6 +62,9 @@ jobs:
           else
             python scripts/update_fungi_catalog.py --output-dir _site
           fi
+
+      - name: Describe offline files
+        run: python scripts/build_offline_manifest.py _site
 
       - name: Upload Pages artifact
         id: pages-artifact

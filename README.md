@@ -19,6 +19,35 @@ The homepage offers the explorer, review categories, taxonomy tree, sequence
 timeline, country map, and project information without navigating to separate pages. The
 review categories use the same filters and results as the explorer. Existing
 standalone page links remain available.
+On wider screens, the explorer's filters sit beside the results; on smaller
+screens, filters and site navigation can be expanded as needed. Sorting and
+page-size controls are above the results, alongside the review categories.
+Active filters appear as removable chips above the observation cards.
+
+## Install and save offline
+
+Use **More → Save locally / update** (or **Menu → Save locally / update** on
+mobile) to save the full catalog. Nothing is downloaded to the site's offline
+storage until you choose to save; normal browser HTTP caching and service-worker
+registration still apply. The dialog shows the approximate saved size. Filter
+suggestions use catalog-linked names and work offline. Photos require internet:
+the collection would take several gigabytes and some photo hosts prevent
+browser-side compression.
+
+On Android, use Chrome's **Install app** or **Add to Home screen** menu. On
+iPhone or iPad, use Safari's **Share → Add to Home Screen**, then open the
+installed app and save there; its storage may be separate from Safari's.
+Offline saving requires HTTPS and browser support for service workers, Cache
+Storage, Web Locks and Web Crypto.
+
+Updates are manual: return to the same dialog and save again. Unchanged files
+are reused by content hash, but changed files are downloaded in full. An update
+temporarily needs room for both snapshots. The previous snapshot remains in
+place if downloading the new one fails. Reload after saving to use the new
+copy consistently. Browsers can evict stored data, and storage persistence is
+not guaranteed. Use **Remove saved data** to remove the offline copies.
+
+## Catalog data
 
 The explorer loads observations on arrival, with filters collapsed by default.
 The workflow precomputes sequence match counts and review flags and publishes
@@ -40,6 +69,11 @@ before publishing, so existing observations receive the new fields. Increment
 `CATALOG_DATA_VERSION` when adding fields that require a full backfill.
 Country codes in match lists are inferred from the observation's location text
 and may be unavailable.
+
+Autocomplete covers taxa, places, observers and projects represented in the
+catalog, rather than all of iNaturalist. Place and project names are collected
+in batches during sync and cached between incremental updates. Missing names
+are reported in the sync log and retried on later runs.
 
 The country map counts observations with valid ITS sequences using their
 iNaturalist country place IDs, not unique DNA sequences or species. Observations
@@ -78,4 +112,5 @@ Run the catalog unit tests with:
 ```text
 python -m unittest discover -s tests
 node tests/test_catalog_search.js
+node tests/test_offline.js
 ```

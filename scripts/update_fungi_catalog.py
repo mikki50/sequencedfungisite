@@ -24,10 +24,12 @@ if __package__:
     from .build_search_index import build_search_index
     from .build_country_map import build_country_map
     from .build_taxonomy import build_taxonomy
+    from .build_autocomplete import build_autocomplete
 else:
     from build_search_index import build_search_index
     from build_country_map import build_country_map
     from build_taxonomy import build_taxonomy
+    from build_autocomplete import build_autocomplete
 
 
 API_URL = "https://api.inaturalist.org/v1/observations"
@@ -478,6 +480,12 @@ def build_catalog(
             else None
         )
         build_taxonomy(connection, output_dir / "data" / index_dir, request_json, previous_taxonomy)
+        previous_autocomplete = (
+            urllib.parse.urljoin(base_url.rstrip("/") + "/", previous_manifest["autocomplete"])
+            if previous_manifest and previous_manifest.get("autocomplete") and not full_refresh
+            else None
+        )
+        build_autocomplete(connection, output_dir / "data" / index_dir, request_json, previous_autocomplete)
 
     manifest = {
         "schema_version": 1,
@@ -489,6 +497,7 @@ def build_catalog(
         "country_map": f"{index_dir}/country-map.json.gz",
         "place_metadata": f"{index_dir}/place-metadata.json.gz",
         "taxonomy": f"{index_dir}/taxonomy.json.gz",
+        "autocomplete": f"{index_dir}/autocomplete.json.gz",
         "records": record_count,
         "generated_at": timestamp(utc_now()),
         "last_successful_sync": timestamp(started_at),

@@ -13,6 +13,8 @@ class CatalogSearch {
     this.hashes = new Map();
     this.countryMapUrl = null;
     this.countryIdsPromise = null;
+    this.autocompleteUrl = null;
+    this.autocompletePromise = null;
     this.groups = Array.from({ length: data.groupCounts.length }, () => []);
     this.observationGroups = new Map();
     data.rows.forEach((row, position) => {
@@ -91,6 +93,35 @@ class CatalogSearch {
       });
     }
     return this.countryIdsPromise;
+  }
+
+  async suggest(kind, query) {
+    let items;
+    if (kind === "users") {
+      items = this.data.users.filter(user => user[0] && user[1])
+        .map(user => ({ id: user[0], login: user[1] }));
+    } else {
+      if (!this.autocompleteUrl) throw new Error("Suggestions are not available in this catalog version.");
+      if (!this.autocompletePromise) {
+        this.autocompletePromise = CatalogSearch.getGzip(this.autocompleteUrl).then(data => {
+          if (data.schema !== 1 || !Array.isArray(data.taxa) ||
+              !Array.isArray(data.places) || !Array.isArray(data.projects)) {
+            throw new Error("The catalog suggestions are invalid.");
+          }
+          return data;
+        }).catch(error => {
+          this.autocompletePromise = null;
+          throw error;
+        });
+      }
+      items = (await this.autocompletePromise)[kind];
+      if (!items) throw new Error("Unknown catalog suggestion type.");
+    }
+    const field = { taxa: "name", places: "display_name", users: "login", projects: "title" }[kind];
+    const text = query.toLowerCase();
+    return items.filter(item => typeof item[field] === "string" && item[field].toLowerCase().includes(text))
+      .sort((a, b) => a[field].localeCompare(b[field], undefined, { sensitivity: "base" }))
+      .slice(0, kind === "taxa" ? 30 : 8);
   }
 
   async findSequence(sequence) {

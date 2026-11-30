@@ -22,6 +22,8 @@ from scripts.build_search_index import build_search_index
 from scripts.build_country_map import build_country_map, place_metadata
 from scripts.build_admin_boundaries import paths as admin_boundary_paths
 from scripts.build_taxonomy import build_taxonomy
+from scripts.build_offline_manifest import APP_FILES, build_offline_manifest
+from scripts.build_autocomplete import build_autocomplete
 
 
 class NormalizeSequenceTests(unittest.TestCase):
@@ -116,6 +118,54 @@ class WriteCatalogTests(unittest.TestCase):
             connection.close()
 
 
+class OfflineManifestTests(unittest.TestCase):
+    def test_lists_app_and_catalog_files_with_reusable_hashes(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            for name in APP_FILES:
+                (root / name).write_bytes(name.encode())
+            data = root / "data"
+            index = data / "search-v1"
+            (index / "details").mkdir(parents=True)
+            (index / "hashes").mkdir()
+            catalog = {
+                "catalog_version": "v1", "search_index": "search-v1/index.json.gz",
+                "sequence_timeline": "search-v1/sequence-timeline.json.gz",
+                "country_map": "search-v1/country-map.json.gz",
+                "taxonomy": "search-v1/taxonomy.json.gz",
+                "autocomplete": "search-v1/autocomplete.json.gz",
+            }
+            (data / "manifest.json").write_text(json.dumps({
+                **catalog
+            }), encoding="utf-8")
+            with gzip.open(index / "index.json.gz", "wt", encoding="utf-8") as output:
+                json.dump({"rows": [[1]], "detailSize": 128}, output)
+            (index / "details" / "0.json.gz").write_bytes(b"unchanged")
+            for number in range(256):
+                (index / "hashes" / f"{number:02x}.json.gz").write_bytes(b"hash")
+            for name in ("sequence-timeline.json.gz", "country-map.json.gz", "taxonomy.json.gz", "autocomplete.json.gz"):
+                (index / name).write_bytes(b"summary")
+            first = build_offline_manifest(root)
+            entries = {item["path"]: item for item in first["files"]}
+            self.assertEqual(entries["index.html"]["kind"], "app")
+            self.assertEqual(entries["data/search-v1/details/0.json.gz"]["bytes"], 9)
+            self.assertEqual(entries["data/search-v1/details/0.json.gz"]["sha256"],
+                             hashlib.sha256(b"unchanged").hexdigest())
+
+            index.rename(data / "search-v2")
+            catalog = {key: value.replace("v1", "v2") for key, value in catalog.items()}
+            (data / "manifest.json").write_text(json.dumps(catalog), encoding="utf-8")
+            second = build_offline_manifest(root)
+            updated = {item["path"]: item for item in second["files"]}
+            self.assertEqual(updated["data/search-v2/details/0.json.gz"]["sha256"],
+                             entries["data/search-v1/details/0.json.gz"]["sha256"])
+            self.assertNotEqual(updated["data/manifest.json"]["sha256"],
+                                entries["data/manifest.json"]["sha256"])
+            (data / "search-v2" / "hashes" / "ff.json.gz").unlink()
+            with self.assertRaises(FileNotFoundError):
+                build_offline_manifest(root)
+
+
 class CatalogSyncTests(unittest.TestCase):
     def test_outdated_manifest_does_not_download_old_catalog(self):
         manifest = {"schema_version": 1}
@@ -152,7 +202,8 @@ class CatalogSyncTests(unittest.TestCase):
                 with patch("scripts.update_fungi_catalog.download_previous_catalog", side_effect=load_previous), \
                      patch("scripts.update_fungi_catalog.fetch_observations", return_value=iter([record])) as fetch, \
                      patch("scripts.update_fungi_catalog.backfill_sequence_dates", return_value=0), \
-                     patch("scripts.update_fungi_catalog.build_taxonomy"):
+                     patch("scripts.update_fungi_catalog.build_taxonomy"), \
+                     patch("scripts.update_fungi_catalog.build_autocomplete"):
                     result = build_catalog(Path(temp_dir), base_url="https://example.org/data", force_full=False)
 
                 self.assertEqual(result["sync_mode"], expected_mode)
@@ -252,10 +303,71 @@ class CatalogSyncTests(unittest.TestCase):
              patch("scripts.update_fungi_catalog.download_previous_catalog", return_value=manifest), \
              patch("scripts.update_fungi_catalog.fetch_observations", return_value=iter([])), \
              patch("scripts.update_fungi_catalog.backfill_sequence_dates", return_value=50) as backfill, \
-             patch("scripts.update_fungi_catalog.build_taxonomy"):
+             patch("scripts.update_fungi_catalog.build_taxonomy"), \
+             patch("scripts.update_fungi_catalog.build_autocomplete"):
             result = build_catalog(Path(temp_dir), base_url="https://example.org/data", force_full=False)
         self.assertEqual(backfill.call_args.args[1], 50)
         self.assertEqual(result["sequence_date_requests"], 4800)
+
+
+class AutocompleteTests(unittest.TestCase):
+    def test_project_lookups_use_supported_batch_size(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            connection = connect_catalog(root / "catalog.sqlite")
+            connection.execute("INSERT INTO observations VALUES (?, ?)", (1, json.dumps({
+                "id": 1, "project_ids": list(range(1, 13)),
+            })))
+            with gzip.open(root / "taxonomy.json.gz", "wt", encoding="utf-8") as file:
+                json.dump({"taxa": [], "missing_taxa": 0}, file)
+            batches = []
+            def request(url, **kwargs):
+                ids = [int(value) for value in url.rsplit("/", 1)[-1].split(",")]
+                batches.append(ids)
+                return {"results": [{"id": item, "title": f"Project {item}"} for item in ids]}
+            build_autocomplete(connection, root, request)
+            self.assertEqual([len(batch) for batch in batches], [10, 2])
+            with gzip.open(root / "autocomplete.json.gz", "rt", encoding="utf-8") as file:
+                self.assertEqual(len(json.load(file)["projects"]), 12)
+            connection.close()
+
+    def test_builds_suggestions_and_reuses_names_from_previous_catalog(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            connection = connect_catalog(root / "catalog.sqlite")
+            connection.execute("INSERT INTO observations VALUES (?, ?)", (1, json.dumps({
+                "id": 1, "place_ids": [1, 2, 3], "project_ids": [10, 11],
+            })))
+            with gzip.open(root / "taxonomy.json.gz", "wt", encoding="utf-8") as file:
+                json.dump({"taxa": [
+                    {"id": 4, "name": "Fungi", "rank": "kingdom"},
+                    {"id": 5, "name": "Amanita", "rank": "genus"},
+                ], "missing_taxa": 0}, file)
+            previous = root / "previous.gz"
+            with gzip.open(previous, "wt", encoding="utf-8") as file:
+                json.dump({"schema": 1, "places": [{"id": 1, "display_name": "Australia"}],
+                           "projects": [{"id": 10, "title": "Fungi project"}]}, file)
+            requests = []
+            def request(url, **kwargs):
+                requests.append(url)
+                if "/places/" in url:
+                    return {"results": [{"id": 2, "name": "Victoria"}]}
+                return {"results": [{"id": 11, "title": "Another project"}]}
+            with patch("scripts.build_autocomplete.urllib.request.urlopen", return_value=previous.open("rb")):
+                build_autocomplete(connection, root, request, "https://example.org/previous.gz")
+            with gzip.open(root / "autocomplete.json.gz", "rt", encoding="utf-8") as file:
+                result = json.load(file)
+            self.assertEqual(requests, [
+                "https://api.inaturalist.org/v1/places/2,3",
+                "https://api.inaturalist.org/v1/projects/11",
+            ])
+            self.assertEqual([item["id"] for item in result["taxa"]], [5])
+            self.assertEqual(result["places"], [
+                {"id": 1, "display_name": "Australia"}, {"id": 2, "display_name": "Victoria"},
+            ])
+            self.assertEqual(result["missing_places"], 1)
+            self.assertEqual([item["id"] for item in result["projects"]], [10, 11])
+            connection.close()
 
 
 class TaxonomyTests(unittest.TestCase):

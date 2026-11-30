@@ -32,6 +32,35 @@ async function runCatalogSearchTests(Search) {
       throw new Error(`Expected ${expected} matching observations; got ${result.count}.`);
     }
   }
+  index.autocompleteUrl = "https://example.org/autocomplete.json.gz";
+  const originalGetGzip = Search.getGzip;
+  let requests = 0;
+  Search.getGzip = async () => {
+    requests++;
+    return {
+      schema: 1,
+      taxa: [{ id: 2, name: "Amanita", rank: "genus" }],
+      places: [{ id: 3, display_name: "Victoria, Australia" }],
+      projects: [{ id: 4, title: "Fungi project" }]
+    };
+  };
+  try {
+    for (const [kind, query, expected] of [
+      ["taxa", "MAN", 2], ["places", "victoria", 3],
+      ["users", "SERVER", 1], ["projects", "fungi", 4]
+    ]) {
+      const suggestions = await index.suggest(kind, query);
+      if (suggestions.length !== 1 || suggestions[0].id !== expected) {
+        throw new Error(`Unexpected ${kind} suggestions for ${query}.`);
+      }
+    }
+    if (requests !== 1) throw new Error("Autocomplete data should be loaded once.");
+    if ((await index.suggest("projects", "nonexistent")).length) {
+      throw new Error("Unexpected unmatched project suggestion.");
+    }
+  } finally {
+    Search.getGzip = originalGetGzip;
+  }
 }
 
 if (typeof module !== "undefined" && require.main === module) {
