@@ -28,7 +28,7 @@ body:not(.content-page) > header {
   border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-size: 19px; font-weight: 700; line-height: 1; }
-.brand-mark { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; background: var(--green); color: white; font-size: 23px; }
+.brand-mark { display: block; width: 36px; height: 36px; flex-shrink: 0; }
 .brand small { display: block; margin-top: 5px; color: #64786a; font-size: 10px; font-weight: 700; letter-spacing: .03em; }
 .nav-menu { margin-left: auto; }
 .nav-menu > summary { display: none; }
@@ -85,6 +85,7 @@ body:not(.content-page) > main { max-width: 1400px; padding: 24px 4% 48px; }
 .results-panel { min-width: 0; padding: 22px 24px 28px; }
 .results-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .results-toolbar h2 { margin: 6px 0 0; font-size: 26px; }
+.results-toolbar #resultsCount { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 .result-options { gap: 8px 14px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .result-options .filter-control > span { color: #536a5b; }
 .result-options select { min-height: 36px; padding: 7px 10px; }
@@ -100,7 +101,7 @@ body:not(.content-page) > main { max-width: 1400px; padding: 24px 4% 48px; }
 .card h3 { font-size: 20px; }
 .card-content { padding: 16px; }
 .card p { line-height: 1.45; }
-.card-actions .share-button, .sequence-match-button { border-radius: 3px; }
+.sequence-match-button { border-radius: 3px; }
 .review-pagination button { border-radius: 3px; }
 .review-mode > header, .review-mode .explorer-intro { display: none !important; }
 

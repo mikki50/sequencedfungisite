@@ -242,14 +242,34 @@
     margin-top: 12px;
   }
   .card-actions a { font-size: 13px; font-weight: 700; }
-  .card-actions .share-button {
-    padding: 7px 10px;
+  .card-media .share-button {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 9px;
     border: 1px solid #cbd8cc;
+    border-radius: 50%;
+    background: white;
+    color: #294b38;
+  }
+  .card-media .share-button:hover { background: #edf2ed; }
+  .share-button svg { width: 20px; height: 20px; }
+  .share-feedback:not(:empty) {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    padding: 6px 8px;
+    border-radius: 3px;
     background: white;
     color: #294b38;
     font-size: 13px;
+    white-space: nowrap;
+    box-shadow: 0 2px 7px #00000024;
   }
-  .card-actions .share-button:hover { background: #edf2ed; }
   .card.shared-observation {
     outline: 3px solid #d3a82f;
     outline-offset: 2px;
@@ -317,7 +337,7 @@
 
 <header>
   <a class="brand" href="#explore" data-view="explore" aria-label="Sequenced Fungi Explorer home">
-    <span class="brand-mark" aria-hidden="true">✳</span>
+    <img class="brand-mark" src="icon-192.png" width="36" height="36" alt="">
     <span>Sequenced Fungi<small>iNaturalist Explorer</small></span>
   </a>
   <details class="nav-menu" id="navMenu">
@@ -439,6 +459,7 @@
   <div>
     <div class="section-kicker">OBSERVATIONS</div>
     <h2 id="resultsHeading" tabindex="-1">Results</h2>
+    <p id="resultsCount" role="status" aria-live="polite" hidden></p>
   </div>
   <fieldset class="result-options" aria-label="Result display options">
     <label class="filter-control">
@@ -629,6 +650,7 @@ function setLoading(isLoading, message = "Loading observations...") {
     status.hidden = true;
   }
   updateNoResultsMessage();
+  updateResultsCount();
 }
 
 function setLoadingMessage(message) {
@@ -653,21 +675,31 @@ function updateNoResultsMessage() {
   );
 }
 
+function updateResultsCount() {
+  const count = document.getElementById("resultsCount");
+  count.hidden = !(searchHasBeenSubmitted || reviewMode) || loading ||
+    catalogDataPartial || lastRenderedResultCount === null;
+  if (count.hidden) return;
+  const complete = catalogMode || reviewMode || globalSequenceResults ||
+    observations.length >= totalSearchResults;
+  const label = lastRenderedResultCount === 1 ? "result" : "results";
+  count.textContent = lastRenderedResultCount.toLocaleString() + " " + label +
+    (complete ? "" : " loaded");
+}
+
 async function shareObservation(observation, button) {
-  const url = new URL(window.location.href);
-  url.search = "";
-  url.hash = "";
-  url.searchParams.set("observation_id", String(observation.id));
+  const url = "https://www.inaturalist.org/observations/" + encodeURIComponent(observation.id);
 
   try {
     if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url.href);
-      button.textContent = "Link copied";
+      await navigator.clipboard.writeText(url);
+      const feedback = button.querySelector(".share-feedback");
+      feedback.textContent = "Link copied";
       setTimeout(() => {
-        if (button.isConnected) button.textContent = "Share";
+        if (button.isConnected) feedback.textContent = "";
       }, 2000);
     } else {
-      window.prompt("Copy this link to share the observation:", url.href);
+      window.prompt("Copy this link to share the observation:", url);
     }
   } catch (error) {
     if (error.name === "AbortError") return;
@@ -948,6 +980,8 @@ async function refreshIndexedResults() {
 
 async function loadObservations(reset = true) {
   if (reset) {
+    lastRenderedResultCount = null;
+    updateResultsCount();
     indexedGlobalGroup = null;
     globalSequenceResults = false;
   }
@@ -2358,6 +2392,7 @@ function renderObservations(indexedResult = null) {
   reviewResultCount = resultCount;
   lastRenderedResultCount = resultCount;
   updateNoResultsMessage();
+  updateResultsCount();
   if (catalogMode) totalSearchResults = resultCount;
   const visibleObservations = indexedResult ? matchingObservations : globalSequenceResults || reviewMode || catalogMode
     ? matchingObservations.slice((page - 1) * resultsPerPage, page * resultsPerPage)
@@ -2381,7 +2416,14 @@ function renderObservations(indexedResult = null) {
       }
 
       card.innerHTML =
-        '<div class="card-media">' + image + '</div>' +
+        '<div class="card-media">' + image +
+          '<button class="share-button" type="button" title="Share observation">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
+              '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle>' +
+              '<circle cx="18" cy="19" r="3"></circle><path d="M8.6 10.5 15.4 6.5M8.6 13.5l6.8 4"></path>' +
+            '</svg><span class="share-feedback" role="status" aria-live="polite"></span>' +
+          '</button>' +
+        '</div>' +
         '<div class="card-content">' +
           (sequenceFilter ? '<p class="match-indicator">Exact DNA sequence match</p>' : "") +
           '<h3>' + escapeHtml(obs.taxon?.name || obs.species_guess || "Unknown fungus") + '</h3>' +
@@ -2395,7 +2437,6 @@ function renderObservations(indexedResult = null) {
           '<div class="card-actions">' +
             '<a href="https://www.inaturalist.org/observations/' + encodeURIComponent(obs.id) +
               '" target="_blank" rel="noopener">View on iNaturalist ↗</a>' +
-            '<button class="share-button" type="button">Share</button>' +
           '</div>' +
         '</div>';
 

@@ -60,8 +60,8 @@ Actual transfer and memory use vary by search and browser. Observation photos
 remain hosted by iNaturalist and are referenced by URL. The legacy compressed
 catalog remains available to the workflow for
 incremental updates and to older site versions.
-Each observation card can share a link that opens the explorer filtered to and
-scrolled to that observation.
+Each observation card can share its iNaturalist link; photo previews depend on
+iNaturalist and the app where the link is shared.
 Cards show a MycoMap BLAST Job link when an observation has a MycoMap BLAST
 Results field. The catalog sync stores this field in SQLite and publishes it
 with the observation details; cards do not make separate requests to look it up.

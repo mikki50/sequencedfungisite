@@ -43,8 +43,10 @@ jobs:
 
       - name: Test catalog builder
         run: python -m unittest discover -s tests
-      - name: Test catalog search
-        run: node tests/test_catalog_search.js
+      - name: Test catalog search and result counts
+        run: |
+          node tests/test_catalog_search.js
+          node tests/test_results_count.js
       - name: Test offline routing
         run: node tests/test_offline.js
 
